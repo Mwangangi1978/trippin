@@ -30,12 +30,44 @@ insert into public.personas (key, name, tagline, blurb, traits, trip, img_url, p
     array['Master napper','Low-key legend','Zero stress'], 'A slow beach-hut escape with absolutely no plans.', '/assets/serial-chiller.png', 8)
 on conflict (key) do nothing;
 
+-- ─── PERSONA → TRIP GUIDE PAGE MAPPING ────────────────────────────────────────
+-- Powers the "start on page N" block in the result email. Page numbers are PDF
+-- page positions (page N of 34) — what every PDF viewer shows. The guide's own
+-- contents page uses different, inconsistent numbering; these are the real ones.
+-- Duplicated from migration 20260727130000 because seed.sql runs AFTER migrations,
+-- so a fresh `supabase db reset` would otherwise insert personas with no mapping.
+update public.personas set
+  resource_page = v.page, resource_section = v.section, resource_action = v.action
+from (values
+  ('liability',    27, 'Barkada Games to Bring',
+     'turn the 2am downtime into the night everyone retells for years'),
+  ('gutumin',      14, 'Where to Eat — The Barkada Directory',
+     'find the carinderias with honest prices and zero tourist markup'),
+  ('diva',         13, 'Where to Stay — The Barkada Directory',
+     'book a stay that''s actually worth photographing, at every price tier'),
+  ('life',         16, 'Nightlife — The Barkada Directory',
+     'find the island''s biggest dance floor — and the Tuesday trivia night that''s become a barkada staple'),
+  ('mom',           5, 'Pick Your Trip By Budget',
+     'end the group chat budget debate before it starts'),
+  ('adrenaline',   10, 'Coron — The Anti-Palawan Trip',
+     'freedive Black Island and time the Mt. Tapyas climb right for sunset'),
+  ('photographer',  7, 'Siargao — Beyond Cloud 9',
+     'shoot the seven hidden spots the tour groups never reach'),
+  ('serial',       18, 'A Few Hours from Manila',
+     'pull off a whole barkada trip without booking a single flight')
+) as v(key, page, section, action)
+where public.personas.key = v.key;
+
 -- ─── SETTINGS ─────────────────────────────────────────────────────────────────
 insert into public.settings (key, value) values
   ('viber_group_url', 'https://invite.viber.com/?g2=AQBe3kbs5ywucVbaOLDe8tONG%2F%2B58hPZ1jmoB0AL%2Fh6AcToBTQ14nEjxftL58g6t'),
   ('site_url', 'https://trippinapp.co.uk'),
   ('from_name', 'trippin'''),
-  ('from_email', 'quiz@trippinapp.co.uk')
+  ('from_email', 'quiz@trippinapp.co.uk'),
+  ('guide_title', 'The Ultimate Barkada Trip Guide'),
+  ('guide_pdf_url', 'https://trippinapp.co.uk/trippin-barkada-guide.pdf'),
+  ('guide_filename', 'Trippin-Ultimate-Barkada-Trip-Guide.pdf'),
+  ('guide_pages', '34')
 on conflict (key) do nothing;
 
 -- ─── QUESTIONS + ANSWER OPTIONS ───────────────────────────────────────────────

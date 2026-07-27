@@ -34,6 +34,9 @@ export function PersonasPage() {
         trip: p.trip,
         img_url: p.img_url,
         priority: p.priority,
+        resource_page: p.resource_page,
+        resource_section: p.resource_section,
+        resource_action: p.resource_action,
       }).eq('key', p.key)
     }
     setSaving(false)
@@ -104,7 +107,7 @@ export function PersonasPage() {
               </div>
             </div>
 
-            <div>
+            <div style={{ marginBottom: 16 }}>
               <label style={labelStyle}>Share-card image URL</label>
               <input
                 className="admin-input"
@@ -112,6 +115,62 @@ export function PersonasPage() {
                 onChange={e => update(p.key, { img_url: e.target.value || null })}
                 placeholder="/assets/persona-name.png (leave blank to show a text placeholder)"
               />
+            </div>
+
+            {/* ── Guide deep-link: powers the result email's "start on page N" block ── */}
+            <div style={resourceBoxStyle}>
+              <p style={{ ...labelStyle, color: 'var(--teal)', marginBottom: 10 }}>
+                Trip guide pointer — shown in the result email
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: 16, marginBottom: 12 }}>
+                <div>
+                  <label style={labelStyle}>Page</label>
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min={1}
+                    max={34}
+                    value={p.resource_page ?? ''}
+                    onChange={e =>
+                      update(p.key, { resource_page: e.target.value ? parseInt(e.target.value) : null })
+                    }
+                    placeholder="—"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Section title</label>
+                  <input
+                    className="admin-input"
+                    value={p.resource_section ?? ''}
+                    onChange={e => update(p.key, { resource_section: e.target.value })}
+                    placeholder="Where to Eat — The Barkada Directory"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={labelStyle}>How to… (completes the sentence)</label>
+                <input
+                  className="admin-input"
+                  value={p.resource_action ?? ''}
+                  onChange={e => update(p.key, { resource_action: e.target.value })}
+                  placeholder="find the carinderias with honest prices and zero tourist markup"
+                />
+              </div>
+
+              <p style={previewStyle}>
+                {p.resource_page ? (
+                  <>
+                    Preview: “Because you're <strong>{p.name}</strong>, start on page{' '}
+                    <strong>{p.resource_page}</strong>
+                    {p.resource_section ? <> — {p.resource_section}</> : null} — it's how to{' '}
+                    {p.resource_action || <em>…add a line above</em>}.”
+                  </>
+                ) : (
+                  <>No page set — the email falls back to a generic guide blurb for this persona.</>
+                )}
+              </p>
             </div>
           </div>
         ))}
@@ -122,4 +181,14 @@ export function PersonasPage() {
 
 const labelStyle: React.CSSProperties = {
   fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-soft)', display: 'block', marginBottom: 6,
+}
+
+const resourceBoxStyle: React.CSSProperties = {
+  marginTop: 4, padding: 16, borderRadius: 12,
+  background: 'rgba(27,120,150,0.05)', border: '1px solid rgba(27,120,150,0.18)',
+}
+
+const previewStyle: React.CSSProperties = {
+  margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.6, color: 'var(--ink-soft)',
+  paddingTop: 12, borderTop: '1px dashed rgba(27,120,150,0.25)',
 }

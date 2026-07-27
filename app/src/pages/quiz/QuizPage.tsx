@@ -176,22 +176,49 @@ export function QuizPage() {
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/png'))
   }
 
+  const isMobileDevice = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent)
+
+  // Deep-links into the Instagram app's Stories camera. If the app isn't installed,
+  // the page never loses focus, so we fall back to instagram.com after a short wait.
+  const openInstagramApp = () => {
+    let appOpened = false
+    const onVisibility = () => { if (document.hidden) appOpened = true }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.location.href = 'instagram://story-camera'
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (!appOpened) window.location.href = 'https://www.instagram.com/'
+    }, 1500)
+  }
+
   const postToInstagram = async () => {
     if (!cardRef.current || !persona) return
     showToast('Building your card…')
     try {
       const blob = await buildBlob()
       const file = new File([blob], `trippin-persona-${result}.png`, { type: 'image/png' })
+
+      // Best case: native share sheet lets the user pick Instagram directly, image attached.
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: "My trippin' travel persona", text: shareText(persona) })
-      } else {
-        const link = document.createElement('a')
-        link.download = file.name
-        link.href = URL.createObjectURL(blob)
-        link.click()
-        showToast('Card saved — open Instagram and add it to your story')
+        return
       }
-    } catch {
+
+      // Fallback: save the image locally, then send them into Instagram (app on mobile, web on desktop).
+      const link = document.createElement('a')
+      link.download = file.name
+      link.href = URL.createObjectURL(blob)
+      link.click()
+
+      if (isMobileDevice()) {
+        showToast('Card saved — opening Instagram…')
+        openInstagramApp()
+      } else {
+        showToast('Card saved — opening Instagram, add it to your story')
+        window.open('https://www.instagram.com/', '_blank', 'noopener')
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return // user cancelled the share sheet
       showToast("Couldn't build the image — try a screenshot")
     }
   }

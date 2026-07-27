@@ -19,6 +19,23 @@ export interface Persona {
   trip: string
   img_url: string | null
   priority: number
+  /** Page in the Ultimate Barkada Trip Guide PDF this persona is pointed at (1–34). */
+  resource_page: number | null
+  /** Section title shown beside the page number in the result email. */
+  resource_section: string
+  /** The "how to Y" clause — reads after "…it's how to ___". */
+  resource_action: string
+  created_at: string
+}
+
+export interface QuizEmailLog {
+  id: string
+  response_id: string | null
+  email: string
+  persona_key: string | null
+  provider_id: string | null
+  status: 'sent' | 'failed'
+  error: string | null
   created_at: string
 }
 

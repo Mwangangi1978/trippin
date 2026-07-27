@@ -6,6 +6,10 @@ export function SettingsPage() {
   const [siteUrl, setSiteUrl] = useState('')
   const [fromName, setFromName] = useState('')
   const [fromEmail, setFromEmail] = useState('')
+  const [guideTitle, setGuideTitle] = useState('')
+  const [guidePdfUrl, setGuidePdfUrl] = useState('')
+  const [guideFilename, setGuideFilename] = useState('')
+  const [guidePages, setGuidePages] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -16,7 +20,10 @@ export function SettingsPage() {
       const { data, error } = await supabase
         .from('settings')
         .select('key, value')
-        .in('key', ['viber_group_url', 'site_url', 'from_name', 'from_email'])
+        .in('key', [
+          'viber_group_url', 'site_url', 'from_name', 'from_email',
+          'guide_title', 'guide_pdf_url', 'guide_filename', 'guide_pages',
+        ])
 
       if (error) {
         setError(error.message)
@@ -26,6 +33,10 @@ export function SettingsPage() {
           if (row.key === 'site_url') setSiteUrl(row.value)
           if (row.key === 'from_name') setFromName(row.value)
           if (row.key === 'from_email') setFromEmail(row.value)
+          if (row.key === 'guide_title') setGuideTitle(row.value)
+          if (row.key === 'guide_pdf_url') setGuidePdfUrl(row.value)
+          if (row.key === 'guide_filename') setGuideFilename(row.value)
+          if (row.key === 'guide_pages') setGuidePages(row.value)
         }
       }
       setLoading(false)
@@ -43,6 +54,10 @@ export function SettingsPage() {
       { key: 'site_url', value: siteUrl.trim() },
       { key: 'from_name', value: fromName.trim() },
       { key: 'from_email', value: fromEmail.trim() },
+      { key: 'guide_title', value: guideTitle.trim() },
+      { key: 'guide_pdf_url', value: guidePdfUrl.trim() },
+      { key: 'guide_filename', value: guideFilename.trim() },
+      { key: 'guide_pages', value: guidePages.trim() },
     ]
 
     const { error } = await supabase.from('settings').upsert(rows, { onConflict: 'key' })
@@ -80,8 +95,8 @@ export function SettingsPage() {
 
         <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Email sender</h2>
         <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 24, lineHeight: 1.6 }}>
-          Used if you enable the optional recap email in the submit-quiz function. The domain must be
-          verified in your Resend account or emails will fail.
+          Used by the result email in the submit-quiz function. The domain must be verified in your
+          Resend account or emails will fail.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
@@ -93,6 +108,36 @@ export function SettingsPage() {
           <div className="form-field">
             <label htmlFor="from-email">Sender email address</label>
             <input id="from-email" type="email" value={fromEmail} onChange={e => setFromEmail(e.target.value)} placeholder="quiz@trippinapp.co.uk" />
+          </div>
+        </div>
+
+        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Trip guide attachment</h2>
+        <p style={{ fontSize: 13, color: 'var(--ink-soft)', marginBottom: 24, lineHeight: 1.6 }}>
+          The PDF attached to every result email. The URL must be <strong>publicly reachable</strong> —
+          Resend fetches it server-side to build the attachment. Per-persona page numbers live on the{' '}
+          <a href="/admin/personas">Personas</a> page.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
+          <div className="form-field">
+            <label htmlFor="guide-title">Guide title</label>
+            <input id="guide-title" type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)} placeholder="The Ultimate Barkada Trip Guide" />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="guide-url">Public PDF URL</label>
+            <input id="guide-url" type="text" value={guidePdfUrl} onChange={e => setGuidePdfUrl(e.target.value)} placeholder="https://trippinapp.co.uk/trippin-barkada-guide.pdf" />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 16 }}>
+            <div className="form-field">
+              <label htmlFor="guide-filename">Attachment filename</label>
+              <input id="guide-filename" type="text" value={guideFilename} onChange={e => setGuideFilename(e.target.value)} placeholder="Trippin-Ultimate-Barkada-Trip-Guide.pdf" />
+            </div>
+            <div className="form-field">
+              <label htmlFor="guide-pages">Total pages</label>
+              <input id="guide-pages" type="number" min={1} value={guidePages} onChange={e => setGuidePages(e.target.value)} placeholder="34" />
+            </div>
           </div>
         </div>
 

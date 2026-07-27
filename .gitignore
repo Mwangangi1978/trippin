@@ -1,0 +1,6 @@
+# Rendered email previews (regenerate with supabase/functions/_shared/preview.ts)
+email-preview/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/

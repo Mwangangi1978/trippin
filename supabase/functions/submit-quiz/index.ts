@@ -1,12 +1,16 @@
 // Supabase Edge Function: submit-quiz
-// Recomputes the persona tally server-side (never trusts the client's result),
-// saves the lead + response to Supabase, and (optionally) sends a recap email via Resend.
+//
+// 1. Recomputes the persona tally server-side (never trusts the client's result).
+// 2. Saves the lead + response to Supabase.
+// 3. Emails the result via Resend, with the Ultimate Barkada Trip Guide attached
+//    and a persona-specific "start on page N" pointer into it.
 //
 // The public quiz already reveals the persona instantly client-side for a snappy UX —
-// this function runs in the background (fire-and-forget) purely to persist the lead.
+// this runs in the background (fire-and-forget) to persist the lead and send the recap.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { serve } from 'https://deno.land/std@0.208.0/http/server.ts'
+import { buildResultEmail, type PersonaForEmail } from '../_shared/resultEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,6 +24,17 @@ interface SubmitPayload {
   consent: boolean
 }
 
+const DEFAULTS: Record<string, string> = {
+  from_name: "trippin'",
+  from_email: 'quiz@trippinapp.co.uk',
+  site_url: 'https://trippinapp.co.uk',
+  viber_group_url: '',
+  guide_title: 'The Ultimate Barkada Trip Guide',
+  guide_pdf_url: 'https://trippinapp.co.uk/trippin-barkada-guide.pdf',
+  guide_filename: 'Trippin-Ultimate-Barkada-Trip-Guide.pdf',
+  guide_pages: '34',
+}
+
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -31,7 +46,15 @@ serve(async (req: Request) => {
 
     if (!name || !email || !consent) {
       return new Response(JSON.stringify({ error: 'Missing name, email, or consent' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return new Response(JSON.stringify({ error: 'Invalid email address' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
@@ -40,23 +63,31 @@ serve(async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // ── Load questions + answer options + personas to recompute the tally ─────
-    const [{ data: questions }, { data: options }, { data: personas }] = await Promise.all([
-      supabase.from('questions').select('id, order_position'),
-      supabase.from('answer_options').select('id, question_id, label, persona_key'),
-      supabase.from('personas').select('key, name, tagline, priority').order('priority'),
-    ])
+    // ── Load everything needed to score + compose, in one round trip ──────────
+    const [{ data: questions }, { data: options }, { data: personas }, { data: settingsRows }] =
+      await Promise.all([
+        supabase.from('questions').select('id, order_position'),
+        supabase.from('answer_options').select('id, question_id, label, persona_key'),
+        supabase
+          .from('personas')
+          .select(
+            'key, name, tagline, blurb, traits, trip, priority, resource_page, resource_section, resource_action',
+          )
+          .order('priority'),
+        supabase.from('settings').select('key, value'),
+      ])
 
+    // ── Score ─────────────────────────────────────────────────────────────────
     const optionsByQuestion: Record<string, Record<string, string>> = {}
-    for (const opt of (options ?? [])) {
+    for (const opt of options ?? []) {
       if (!optionsByQuestion[opt.question_id]) optionsByQuestion[opt.question_id] = {}
       optionsByQuestion[opt.question_id][opt.label] = opt.persona_key
     }
 
     const tally: Record<string, number> = {}
-    for (const p of (personas ?? [])) tally[p.key] = 0
+    for (const p of personas ?? []) tally[p.key] = 0
 
-    for (const q of (questions ?? [])) {
+    for (const q of questions ?? []) {
       const answerLabel = answers[q.id]
       if (!answerLabel) continue
       const personaKey = optionsByQuestion[q.id]?.[answerLabel]
@@ -68,8 +99,8 @@ serve(async (req: Request) => {
     const priorityOrder = (personas ?? []).map(p => p.key) // already ordered by priority asc
     const resultPersonaKey = priorityOrder.find(k => tally[k] === max) ?? priorityOrder[0]
 
-    // ── Save the lead ──────────────────────────────────────────────────────────
-    const { error: dbError } = await supabase
+    // ── Save the lead ─────────────────────────────────────────────────────────
+    const { data: inserted, error: dbError } = await supabase
       .from('quiz_responses')
       .insert({
         name,
@@ -79,100 +110,147 @@ serve(async (req: Request) => {
         consent_given: consent,
         submitted_at: new Date().toISOString(),
       })
+      .select('id')
+      .single()
 
     if (dbError) throw new Error(`DB insert failed: ${dbError.message}`)
 
-    // ── Optional recap email via Resend (non-fatal) ────────────────────────────
+    const responseId: string | null = inserted?.id ?? null
+
+    // ── Result email + guide attachment (non-fatal) ───────────────────────────
+    let emailed = false
     const resendKey = Deno.env.get('RESEND_API_KEY')
+
     if (resendKey) {
-      try {
-        const { data: settingsRows } = await supabase
-          .from('settings')
-          .select('key, value')
-          .in('key', ['from_name', 'from_email', 'site_url'])
-
-        let fromName = "trippin'"
-        let fromEmail = 'quiz@trippinapp.co.uk'
-        let siteUrl = 'https://trippinapp.co.uk'
-        for (const row of (settingsRows ?? [])) {
-          if (row.key === 'from_name') fromName = row.value
-          if (row.key === 'from_email') fromEmail = row.value
-          if (row.key === 'site_url') siteUrl = row.value
-        }
-
-        const persona = (personas ?? []).find(p => p.key === resultPersonaKey)
-        if (persona) {
-          await sendResultEmail({ resendKey, email, name, persona, siteUrl, fromName, fromEmail })
-        }
-      } catch (emailErr) {
-        console.error('Resend email failed (non-fatal):', emailErr)
+      const settings = { ...DEFAULTS }
+      for (const row of settingsRows ?? []) {
+        if (row.value) settings[row.key] = row.value
       }
+
+      const persona = (personas ?? []).find(p => p.key === resultPersonaKey)
+
+      if (persona) {
+        try {
+          const providerId = await sendResultEmail({
+            resendKey,
+            email,
+            name,
+            persona: persona as PersonaForEmail,
+            settings,
+          })
+          emailed = true
+          await logEmail(supabase, {
+            responseId,
+            email,
+            personaKey: resultPersonaKey,
+            providerId,
+            status: 'sent',
+          })
+        } catch (emailErr) {
+          console.error('Result email failed (non-fatal):', emailErr)
+          await logEmail(supabase, {
+            responseId,
+            email,
+            personaKey: resultPersonaKey,
+            status: 'failed',
+            error: String(emailErr),
+          })
+        }
+      }
+    } else {
+      console.warn('RESEND_API_KEY not set — skipping result email.')
     }
 
-    return new Response(
-      JSON.stringify({ success: true, resultPersonaKey }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    )
+    return new Response(JSON.stringify({ success: true, resultPersonaKey, emailed }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (err) {
     console.error('submit-quiz fatal error:', err)
-    return new Response(
-      JSON.stringify({ error: String(err) }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    )
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   }
 })
 
-// ── Resend email sender ───────────────────────────────────────────────────────
+// ── Resend sender ─────────────────────────────────────────────────────────────
 async function sendResultEmail({
-  resendKey, email, name, persona, siteUrl, fromName, fromEmail,
+  resendKey,
+  email,
+  name,
+  persona,
+  settings,
 }: {
   resendKey: string
   email: string
   name: string
-  persona: { key: string; name: string; tagline: string }
-  siteUrl: string
-  fromName: string
-  fromEmail: string
-}) {
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Your trippin' travel persona</title></head>
-<body style="margin:0;padding:0;background-color:#FBF4E9;font-family:Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FBF4E9;">
-<tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;">
-  <tr><td style="padding:32px 32px 8px;">
-    <p style="margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#1B7896;">Hi ${escapeHtml(name)}, your travel persona is</p>
-    <h1 style="margin:0 0 8px;font-size:30px;color:#E85E2B;">${escapeHtml(persona.name)}</h1>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#1A1712;">${escapeHtml(persona.tagline)}</p>
-    <a href="${siteUrl}" style="display:inline-block;padding:14px 28px;background:#E85E2B;color:#fff;border-radius:100px;text-decoration:none;font-weight:700;font-size:14px;">Retake or share the quiz</a>
-  </td></tr>
-  <tr><td style="padding:24px 32px;border-top:1px solid rgba(26,23,18,0.08);">
-    <p style="margin:0;font-size:12px;color:rgba(26,23,18,0.45);">Sent by ${escapeHtml(fromName)} · You're receiving this because you took the Sino Ka Sa Barkada quiz and shared your email.</p>
-  </td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`
+  persona: PersonaForEmail
+  settings: Record<string, string>
+}): Promise<string | undefined> {
+  const { subject, html, text } = buildResultEmail({
+    name,
+    persona,
+    siteUrl: settings.site_url,
+    viberUrl: settings.viber_group_url || undefined,
+    guideTitle: settings.guide_title,
+    guidePdfUrl: settings.guide_pdf_url,
+    guidePages: settings.guide_pages,
+    fromName: settings.from_name,
+  })
+
+  // Resend fetches `path` server-side and attaches the file — no base64 in the
+  // function payload, so the 5.9MB guide doesn't blow the edge function's memory.
+  // The URL must be publicly reachable (the PDF is served from the Vercel site).
+  const attachments = settings.guide_pdf_url
+    ? [{ filename: settings.guide_filename, path: settings.guide_pdf_url }]
+    : undefined
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({
-      from: `${fromName} <${fromEmail}>`,
+      from: `${settings.from_name} <${settings.from_email}>`,
       to: [email],
-      subject: `You're ${persona.name} — see your trippin' persona`,
+      subject,
       html,
+      text,
+      attachments,
+      tags: [{ name: 'persona', value: persona.key }],
     }),
   })
 
+  const body = await res.json().catch(() => ({}))
+
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
     throw new Error(`Resend error (${res.status}): ${body?.message ?? body?.error ?? 'unknown'}`)
   }
+
+  return body?.id
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// ── Send log ──────────────────────────────────────────────────────────────────
+async function logEmail(
+  supabase: ReturnType<typeof createClient>,
+  entry: {
+    responseId: string | null
+    email: string
+    personaKey: string
+    providerId?: string
+    status: 'sent' | 'failed'
+    error?: string
+  },
+) {
+  const { error } = await supabase.from('quiz_email_log').insert({
+    response_id: entry.responseId,
+    email: entry.email,
+    persona_key: entry.personaKey,
+    provider_id: entry.providerId ?? null,
+    status: entry.status,
+    error: entry.error ?? null,
+  })
+  if (error) console.error('Email log insert failed (non-fatal):', error.message)
 }
