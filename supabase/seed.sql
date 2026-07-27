@@ -6,28 +6,28 @@
 insert into public.personas (key, name, tagline, blurb, traits, trip, img_url, priority) values
   ('liability', 'The Liability', 'We love you — but you''re not holding the passports.',
     'Phone at 2%, power bank forgotten, somehow already lost a shoe. You''re a walking plot twist and the group would be boring without you. Chaos, but iconic chaos.',
-    array['Chaos magnet','Phone at 2%','Iconic'], 'Anywhere — as long as the Mom of the Group tags along.', null, 1),
+    array['Chaos magnet','Phone at 2%','Iconic'], 'Anywhere — as long as the Mom of the Group tags along.', '/assets/liability.png', 1),
   ('gutumin', 'Si Gutumin', 'Your itinerary is just a list of places to eat.',
     'You booked the trip for the food and everything else is a bonus. Snacks pre-packed for the drive, second lunch scheduled, and you know exactly where the good stuff is before you land.',
-    array['Snacks packed','Food-first','Second lunch'], 'A street-food crawl across Southeast Asia.', '/assets/si-gutumin.png', 2),
+    array['Snacks packed','Food-first','Second lunch'], 'A street-food crawl across Southeast Asia.', '/assets/si-gutumin.jpeg', 2),
   ('diva', 'The Diva', '4-star minimum. And the bathroom must be clean.',
     'Standards? Non-negotiable. You found the speakeasy on TikTok, enforce the dress code, and refuse to let floodwater touch your shoes. High maintenance, but you''re worth it and you know it.',
-    array['Aesthetic-first','High standards','Worth it'], 'A boutique stay somewhere impossibly photogenic.', null, 3),
+    array['Aesthetic-first','High standards','Worth it'], 'A boutique stay somewhere impossibly photogenic.', '/assets/the-diva.png', 3),
   ('life', 'Life of the Party', 'The trip doesn''t officially start until you arrive.',
     'Human hype-man, karaoke closer, last one standing. You turn a delayed flight into a singalong and a normal dinner into a night everyone retells for years.',
-    array['Karaoke champ','Human hype-man','Last to sleep'], 'Surf-by-day, sunset-sessions-by-night week in Biarritz.', '/assets/life-of-party.png', 4),
+    array['Karaoke champ','Human hype-man','Last to sleep'], 'Surf-by-day, sunset-sessions-by-night week in Biarritz.', '/assets/life-of-party.jpeg', 4),
   ('mom', 'The Mom of the Group', 'No itinerary, no trip. You keep this whole barkada alive.',
     'Spreadsheet? Made. Meds? Packed. Head count? Done twice. Without you the group would miss every flight and lose at least one passport. You are the main character''s manager.',
-    array['The planner','Has the meds','Counts heads'], 'A flawlessly organised Alps ski week — itinerary colour-coded.', '/assets/mom.png', 5),
+    array['The planner','Has the meds','Counts heads'], 'A flawlessly organised Alps ski week — itinerary colour-coded.', '/assets/mom.jpeg', 5),
   ('adrenaline', 'The Adrenaline Junkie', 'If it doesn''t get the heart racing, you''re not interested.',
     'You''re the reason the group chat has a "who''s in?" poll at 2am. Cliff dives, kitesurf sessions, that questionable rope swing — you said G before anyone finished typing.',
-    array['Fearless','First to say "G"','Never still'], 'Kitesurfing in Tarifa — with a skydive booked for the rest day.', '/assets/adrenaline-junkie.png', 6),
+    array['Fearless','First to say "G"','Never still'], 'Kitesurfing in Tarifa — with a skydive booked for the rest day.', '/assets/adrenaline-junkie.jpeg', 6),
   ('photographer', 'The Photographer', 'If it''s not on the camera roll, did it even happen?',
     'You''ll climb the sketchy rock for the shot and make everyone wait for golden hour. 4,000 photos of the trip — and roughly zero of yourself. The group''s whole IG dump is your doing.',
-    array['Golden-hour chaser','4,000 photos','None of yourself'], 'A scenic road trip plotted entirely around viewpoints.', '/assets/photographer.png', 7),
+    array['Golden-hour chaser','4,000 photos','None of yourself'], 'A scenic road trip plotted entirely around viewpoints.', '/assets/photographer.jpeg', 7),
   ('serial', 'The Serial Chiller', 'Bed weather is a lifestyle, not a forecast.',
     'No stress, no rush, no notes. You''ve mastered napping upright and can turn any plan into a lie-in. The group needs your calm — someone has to remind them it''s a holiday.',
-    array['Master napper','Low-key legend','Zero stress'], 'A slow beach-hut escape with absolutely no plans.', null, 8)
+    array['Master napper','Low-key legend','Zero stress'], 'A slow beach-hut escape with absolutely no plans.', '/assets/serial-chiller.png', 8)
 on conflict (key) do nothing;
 
 -- ─── SETTINGS ─────────────────────────────────────────────────────────────────
