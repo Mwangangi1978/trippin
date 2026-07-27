@@ -83,7 +83,7 @@ q2 as (
 ),
 q3 as (
   insert into public.questions (order_position, section, text)
-  values (3, 'Flash flood', 'A sudden downpour floods your street. What''s your move?')
+  values (3, 'Tiangge night market', 'You''re navigating a packed, chaotic tiangge or night market on a weekend. What''s your strategy?')
   returning id
 ),
 q4 as (
@@ -143,14 +143,14 @@ ins_q2 as (
 ins_q3 as (
   insert into public.answer_options (question_id, label, persona_key, order_position)
   select id, v.label, v.persona, v.pos from q3, (values
-    ('Treating the flooded street like an obstacle course or a pool.', 'adrenaline', 1),
-    ('Securing the bins, unplugging appliances, checking everyone''s safe.', 'mom', 2),
-    ('Stressing — your shoes are expensive and cannot touch floodwater.', 'diva', 3),
-    ('Filming the rising water from the window with a dramatic filter.', 'photographer', 4),
-    ('Shrugging. "Bed weather," you say, rolling back into your blanket.', 'serial', 5),
-    ('Instantly craving comfort food and messaging the GC to order in.', 'gutumin', 6),
-    ('Bringing out the drinks and starting an impromptu session.', 'life', 7),
-    ('Realising you left your favourite shoes outside — now floating away.', 'liability', 8)
+    ('Haggling aggressively for a discount because "sayang naman," then immediately looking for the street food stall with the longest line.', 'gutumin', 1),
+    ('Keeping your hand over your bag, holding a small bottle of alcohol spray, and making sure everyone in your group stays together.', 'mom', 2),
+    ('Finding a spot with good neon lighting or colorful stalls to take an aesthetic photo of the crowd.', 'photographer', 3),
+    ('Complaining that it''s too hot, refusing to touch anything that isn''t brand-name, and asking if there''s an air-conditioned mall nearby.', 'diva', 4),
+    ('Barging through the crowd like a human bulldozer to get to the front of every stall first.', 'adrenaline', 5),
+    ('Wandering off to look at a random item, getting separated from the group within 2 minutes, and then realizing you dropped your wallet.', 'liability', 6),
+    ('Finding a plastic stool near a boba or drinks stand, sitting down, and telling everyone, "Babalikan niyo na lang ako dito."', 'serial', 7),
+    ('Making friends with the vendors, cracking jokes to get freebies, and getting the crowd to laugh with you.', 'life', 8)
   ) as v(label, persona, pos)
   returning id
 ),
