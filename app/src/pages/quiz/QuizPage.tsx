@@ -329,6 +329,7 @@ export function QuizPage() {
         <div className="screen" key="result" style={{ alignItems: 'stretch' }}>
           <div className="rscreen">
             <p className="r-eyebrow">Your travel persona is</p>
+            <p className="r-sent">Full guide sent free to your inbox — check {email || 'your email'}</p>
             <p className="r-lead">Save your card below and post it straight to your Instagram story.</p>
             <div className="r-grid">
               <ShareCard persona={persona} cardRef={cardRef} />

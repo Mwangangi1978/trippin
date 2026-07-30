@@ -62,6 +62,7 @@ a{color:var(--teal);text-decoration:none}a:hover{color:var(--teal-dark)}
 /* RESULT */
 .rscreen{width:100%;max-width:920px;margin:0 auto;padding:40px 24px 90px;animation:fadeUp .5s}
 .r-eyebrow{text-align:center;font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
+.r-sent{text-align:center;font-family:var(--sans);font-weight:700;font-size:13px;color:var(--teal);background:rgba(27,120,150,.1);border-radius:100px;padding:8px 16px;display:table;margin:0 auto 14px}
 .r-lead{text-align:center;font-family:var(--sans);font-weight:600;font-size:15px;color:var(--ink-soft);margin-bottom:26px}
 .r-grid{display:grid;grid-template-columns:minmax(0,380px) 1fr;gap:40px;align-items:center}
 
